@@ -1,20 +1,15 @@
 import express from "express";
-import dotenv from "dotenv";
 import cors from "cors";
-import connectDB from "./config/db.js";
 
-dotenv.config();
-
+// Create the Express app.
+// This file only sets up the app. The server is started in index.js.
 const app = express();
 
 // Middleware
-app.use(cors());
-app.use(express.json());
+app.use(cors()); // allow the frontend to call this API
+app.use(express.json()); // read JSON sent in request bodies
 
-// Database
-connectDB();
-
-// Test route
+// Test route: open http://localhost:PORT/ to check the API is running
 app.get("/", (req, res) => {
   res.json({
     success: true,
@@ -22,9 +17,4 @@ app.get("/", (req, res) => {
   });
 });
 
-// Server
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+export default app;
