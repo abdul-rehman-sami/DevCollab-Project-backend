@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "nodemon index.js",
+    "create-owner": "node src/scripts/createOwner.js",
+    "drop-members-collection": "node src/scripts/dropMembersCollection.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {

@@ -20,6 +20,21 @@ const userSchema = new mongoose.Schema(
       required: true,
       select: false, // don't send the password back unless we ask for it
     },
+
+    // "owner" can add and remove members. "member" can only view them.
+    // Default is "owner" so accounts created before this field existed keep full access.
+    role: {
+      type: String,
+      enum: ["owner", "member"],
+      default: "owner",
+    },
+
+    // e.g. "Developer", "Designer"
+    position: {
+      type: String,
+      trim: true,
+      default: "",
+    },
   },
   {
     timestamps: true, // adds createdAt and updatedAt automatically

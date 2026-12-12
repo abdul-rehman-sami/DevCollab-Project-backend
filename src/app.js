@@ -3,6 +3,8 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import authRoutes from "./routes/authenticationroutes.js";
 import workspaceRoutes from "./routes/workspaceroutes.js";
+import taskRoutes from "./routes/taskroutes.js";
+import memberRoutes from "./routes/memberroutes.js";
 
 // Create the Express app.
 // This file only sets up the app. The server is started in index.js.
@@ -26,5 +28,11 @@ app.use("/api/auth", authRoutes);
 
 // Workspace routes: /api/workspaces/...
 app.use("/api/workspaces", workspaceRoutes);
+
+// Task routes: /api/tasks/...
+app.use("/api/tasks", taskRoutes);
+
+// Member routes: /api/members/...
+app.use("/api/members", memberRoutes);
 
 export default app;

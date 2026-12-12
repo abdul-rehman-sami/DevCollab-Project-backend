@@ -1,12 +1,14 @@
 import Workspace from "../model/workspace.js";
 
 // GET /api/workspaces
-// Get all workspaces of the logged-in user (newest first)
+// Get every workspace the logged-in user created or was added to (newest first)
 export async function getWorkspaces(req, res) {
   try {
-    const workspaces = await Workspace.find({ createdBy: req.user._id }).sort({
-      createdAt: -1,
-    });
+    const workspaces = await Workspace.find({
+      $or: [{ createdBy: req.user._id }, { members: req.user._id }],
+    })
+      .populate("members", "name email")
+      .sort({ createdAt: -1 });
 
     res.json({ workspaces });
   } catch (error) {
@@ -18,11 +20,13 @@ export async function getWorkspaces(req, res) {
 // Read one workspace
 export async function getWorkspace(req, res) {
   try {
-    // Find it by id, but only if it belongs to the logged-in user
+    // Find it by id, but only if the user created it or is one of its members
     const workspace = await Workspace.findOne({
       _id: req.params.id,
-      createdBy: req.user._id,
-    });
+      $or: [{ createdBy: req.user._id }, { members: req.user._id }],
+    })
+      .populate("members", "name email")
+      .populate("createdBy", "name email");
 
     if (!workspace) {
       return res.status(404).json({ message: "Workspace not found." });
@@ -43,7 +47,11 @@ export async function getWorkspace(req, res) {
 // Create a new workspace and save it in the database
 export async function createWorkspace(req, res) {
   try {
-    const { title, description, assignedTo, priority, status, dueDate } = req.body;
+    if (req.user.role !== "owner") {
+      return res.status(403).json({ message: "Only an owner can create a workspace." });
+    }
+
+    const { title, description, assignedTo, priority, status, dueDate, members } = req.body;
 
     // 1. Title is the only field that must be filled
     if (!title || title.trim() === "") {
@@ -58,10 +66,12 @@ export async function createWorkspace(req, res) {
       priority,
       status,
       dueDate: dueDate || undefined, // empty date -> no date
+      members: members || [],
       createdBy: req.user._id,
     });
 
-    // 3. Send back the new workspace
+    // 3. Send back the new workspace, with its members' names
+    await workspace.populate("members", "name email");
     res.status(201).json({ message: "Workspace created.", workspace });
   } catch (error) {
     // Wrong priority or status (not one of the allowed values)
@@ -77,7 +87,11 @@ export async function createWorkspace(req, res) {
 // Edit a workspace
 export async function updateWorkspace(req, res) {
   try {
-    const { title, description, assignedTo, priority, status, dueDate } = req.body;
+    if (req.user.role !== "owner") {
+      return res.status(403).json({ message: "Only an owner can edit a workspace." });
+    }
+
+    const { title, description, assignedTo, priority, status, dueDate, members } = req.body;
 
     // 1. Title must still be filled
     if (!title || title.trim() === "") {
@@ -94,12 +108,13 @@ export async function updateWorkspace(req, res) {
         priority,
         status,
         dueDate: dueDate || null, // empty date -> remove the date
+        members: members || [],
       },
       {
         returnDocument: "after", // send back the changed workspace, not the old one
         runValidators: true, // check priority and status again
       }
-    );
+    ).populate("members", "name email");
 
     if (!workspace) {
       return res.status(404).json({ message: "Workspace not found." });
@@ -123,6 +138,10 @@ export async function updateWorkspace(req, res) {
 // Delete a workspace
 export async function deleteWorkspace(req, res) {
   try {
+    if (req.user.role !== "owner") {
+      return res.status(403).json({ message: "Only an owner can delete a workspace." });
+    }
+
     // Delete it, but only if it belongs to the logged-in user
     const workspace = await Workspace.findOneAndDelete({
       _id: req.params.id,

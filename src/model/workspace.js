@@ -34,13 +34,19 @@ const workspaceSchema = new mongoose.Schema(
     // Only these 3 values are allowed
     status: {
       type: String,
-      enum: ["To Do", "In Progress", "Done"],
-      default: "To Do",
+      enum: ["In Progress", "Completed"],
+      default: "In Progress",
     },
 
     // The deadline
     dueDate: {
       type: Date,
+    },
+
+    // The members working on this workspace (links to the User model)
+    members: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      default: [],
     },
 
     // The user who created it (links to the User model)
