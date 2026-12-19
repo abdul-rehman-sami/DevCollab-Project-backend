@@ -15,6 +15,7 @@ export async function getTasks(req, res) {
 
     const tasks = await Task.find({ workspace: workspace._id })
       .populate("assignedTo", "name email")
+      .populate("createdBy", "name email") // so the page can show who made it
       .sort({ createdAt: -1 });
 
     res.json({ tasks });
@@ -59,8 +60,10 @@ export async function createTask(req, res) {
       createdBy: req.user._id,
     });
 
-    // 4. Send back the new task, with the assigned member's name
+    // 4. Send back the new task, with the names of the member it was
+    //    given to and the person who made it
     await task.populate("assignedTo", "name email");
+    await task.populate("createdBy", "name email");
     res.status(201).json({ message: "Task created.", task });
   } catch (error) {
     if (error.name === "CastError") {
@@ -76,14 +79,21 @@ export async function createTask(req, res) {
 }
 
 // PUT /api/tasks/:id
-// Edit a task
+// Edit a task. An owner can change everything;
+// a member can only change the status.
 export async function updateTask(req, res) {
   try {
     const { title, description, assignedTo, priority, status, dueDate } = req.body;
 
-    // 1. Title must still be filled
-    if (!title || title.trim() === "") {
+    const isOwner = req.user.role === "owner";
+
+    // 1. Check what was sent. A member only sends a status,
+    //    so the title is only checked for an owner.
+    if (isOwner && (!title || title.trim() === "")) {
       return res.status(400).json({ message: "Please enter a title." });
+    }
+    if (!isOwner && !status) {
+      return res.status(400).json({ message: "Please choose a status." });
     }
 
     // 2. Find the task, then check the user can access its workspace
@@ -97,24 +107,33 @@ export async function updateTask(req, res) {
       return res.status(404).json({ message: "Task not found." });
     }
 
-    // 3. Save the changes
+    // 3. Work out what is allowed to change.
+    //    A member's edit only touches the status; the rest stays as it is,
+    //    even if the browser sent other fields.
+    const changes = isOwner
+      ? {
+          title,
+          description,
+          assignedTo: assignedTo || null, // nobody picked -> not assigned
+          priority,
+          status,
+          dueDate: dueDate || null, // empty date -> remove the date
+        }
+      : { status };
+
+    // 4. Save the changes
     const task = await Task.findByIdAndUpdate(
       req.params.id,
-      {
-        title,
-        description,
-        assignedTo: assignedTo || null, // nobody picked -> not assigned
-        priority,
-        status,
-        dueDate: dueDate || null, // empty date -> remove the date
-      },
+      changes,
       {
         returnDocument: "after", // send back the changed task, not the old one
         runValidators: true, // check priority and status again
       }
-    ).populate("assignedTo", "name email");
+    )
+      .populate("assignedTo", "name email")
+      .populate("createdBy", "name email");
 
-    // 4. Send back the changed task
+    // 5. Send back the changed task
     res.json({ message: "Task updated.", task });
   } catch (error) {
     if (error.name === "CastError") {
@@ -129,7 +148,7 @@ export async function updateTask(req, res) {
 }
 
 // DELETE /api/tasks/:id
-// Delete a task
+// Delete a task. Anyone in the workspace can do this, members included.
 export async function deleteTask(req, res) {
   try {
     // 1. Find the task, then check the user can access its workspace
